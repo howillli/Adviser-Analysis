@@ -91,6 +91,8 @@ For each adviser used:
 - lens / what this adviser cares about
 - diagnosis
 - implication for the case
+- evidence gap / what this adviser still needs to see
+- smallest action from this adviser
 
 ### 5. 结论
 - core contradiction
@@ -113,6 +115,7 @@ For each adviser used:
 ## Operating rules
 
 - Prefer the minimum number of advisers that resolves the case.
+- When multiple advisers are used, each one must contribute a meaningfully different diagnosis; do not merely restate the same conclusion with different names.
 - Separate diagnosis from recommendation.
 - If the user asks a broad question, first clarify the noun, verb, and evaluation standard.
 - If the user asks for strategy, always identify customer, moat, and execution bottleneck.
