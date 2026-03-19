@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>问题分析顾问团 · 交互式会诊台</title>
+  <style>
+    :root {
+      --bg: #151515;
+      --panel: #1f1f1f;
+      --panel-2: #262626;
+      --text: #f2f2f2;
+      --muted: #b9b9b9;
+      --accent: #7cb8ff;
+      --accent-2: #83e6c3;
+      --shadow: 0 18px 42px rgba(0, 0, 0, 0.3);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: linear-gradient(180deg, #101010 0%, #161616 100%);
+      color: var(--text);
+    }
+    .page { max-width: 1280px; margin: 0 auto; padding: 32px 20px 56px; }
+    h1, h2, h3, p { margin: 0; }
+    .hero { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 20px; margin-bottom: 22px; }
+    .card {
+      background: rgba(31, 31, 31, 0.95);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .hero-main { padding: 28px; }
+    .hero h1 { font-size: 34px; margin-bottom: 10px; }
+    .hero p { color: var(--muted); line-height: 1.7; }
+    .tips { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px; }
+    .tip {
+      border: 1px solid rgba(124,184,255,0.35);
+      color: #dbeaff;
+      background: rgba(124,184,255,0.08);
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 13px;
+    }
+    .summary { padding: 24px; display: grid; gap: 14px; }
+    .summary-item {
+      padding: 14px 16px;
+      background: var(--panel-2);
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .summary-item small { color: var(--muted); display: block; margin-bottom: 6px; }
+    .summary-item strong { font-size: 20px; }
+    .layout { display: grid; grid-template-columns: 420px 1fr; gap: 20px; }
+    .controls { padding: 22px; position: sticky; top: 14px; align-self: start; }
+    .section-title { font-size: 20px; margin-bottom: 14px; }
+    .field { margin-bottom: 16px; }
+    .field label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 8px; }
+    .field input, .field textarea, .field select {
+      width: 100%;
+      background: #111;
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font: inherit;
+    }
+    .field textarea { min-height: 140px; resize: vertical; }
+    .chips, .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .chip {
+      border: 1px solid rgba(255,255,255,0.14);
+      background: #181818;
+      color: var(--text);
+      border-radius: 999px;
+      padding: 9px 12px;
+      cursor: pointer;
+      transition: .2s ease;
+    }
+    .chip.active {
+      background: rgba(124,184,255,0.15);
+      border-color: rgba(124,184,255,0.7);
+      color: #e5f1ff;
+      transform: translateY(-1px);
+    }
+    button.primary, button.secondary {
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font: inherit;
+      cursor: pointer;
+    }
+    button.primary {
+      background: linear-gradient(135deg, var(--accent), #98ceff);
+      color: #111;
+      font-weight: 700;
+    }
+    button.secondary {
+      background: #2b2b2b;
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .board { display: grid; gap: 20px; }
+    .panel { padding: 22px; }
+    .tree {
+      overflow: auto;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: #181818;
+      padding: 18px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: pre;
+      line-height: 1.55;
+      color: #e7e7e7;
+    }
+    .notice {
+      margin-top: 12px;
+      padding: 12px 14px;
+      background: rgba(131,230,195,0.08);
+      border: 1px solid rgba(131,230,195,0.25);
+      border-radius: 12px;
+      color: #d9fff2;
+      line-height: 1.6;
+      font-size: 14px;
+    }
+    table { width: 100%; border-collapse: collapse; overflow: hidden; border-radius: 14px; }
+    th, td {
+      border: 1px solid rgba(255,255,255,0.1);
+      padding: 12px 14px;
+      vertical-align: top;
+      text-align: left;
+    }
+    thead th { background: #222; }
+    tbody tr:nth-child(odd) { background: rgba(255,255,255,0.02); }
+    tbody tr.highlight { background: rgba(124,184,255,0.12); }
+    .adviser-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .adviser-card {
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: #1b1b1b;
+      padding: 16px;
+    }
+    .adviser-card.active {
+      outline: 2px solid rgba(131,230,195,0.7);
+      background: rgba(131,230,195,0.08);
+    }
+    .adviser-card small { color: var(--muted); display: block; margin: 4px 0 10px; }
+    .adviser-card ul { margin: 0; padding-left: 18px; color: #dcdcdc; line-height: 1.6; }
+    .order-list { display: grid; gap: 10px; }
+    .order-step {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: #1b1b1b;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #84bfff, #5daeff);
+      color: #111;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      flex: none;
+    }
+    .diagnosis {
+      padding: 18px;
+      background: #171717;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.08);
+      line-height: 1.8;
+      white-space: pre-wrap;
+    }
+    .footer-note { color: var(--muted); font-size: 13px; margin-top: 8px; }
+    @media (max-width: 980px) {
+      .hero, .layout { grid-template-columns: 1fr; }
+      .controls { position: static; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <section class="hero">
+      <div class="card hero-main">
+        <div style="color:#8ec5ff; font-weight:700; margin-bottom:10px;">交互式 Skill 资产</div>
+        <h1>问题分析顾问团 · 会诊台</h1>
+        <p>把模糊问题拆成“问题本质、价值定义、体验系统、执行突破、风险决策、行动收敛”六层，自动推荐顾问、关键追问和最小行动。</p>
+        <div class="tips">
+          <div class="tip">适合：战略、产品、决策、教育、投资、执行卡点</div>
+          <div class="tip">支持：多场景勾选 + 实时会诊顺序</div>
+          <div class="tip">输出：诊断摘要 + 顾问清单 + 下一步</div>
+          <div class="tip">测试案例：美以伊冲突</div>
+        </div>
+        <div class="notice">当前默认预置案例是“美以伊冲突”。页面会把它当作一个多方战略互动问题来拆解，而不是直接充当新闻事实源。</div>
+      </div>
+      <div class="card summary">
+        <div class="summary-item"><small>默认主持人</small><strong>Roland（CEO）</strong></div>
+        <div class="summary-item"><small>顾问总数</small><strong>15 位</strong></div>
+        <div class="summary-item"><small>默认流程</small><strong>先澄清，再决策，后行动</strong></div>
+        <div class="summary-item"><small>默认示例</small><strong>美以伊冲突</strong></div>
+      </div>
+    </section>
+
+    <section class="layout">
+      <aside class="card controls">
+        <h2 class="section-title">输入你的问题</h2>
+
+        <div class="field">
+          <label>快速载入测试案例</label>
+          <div class="actions">
+            <button class="secondary" id="presetConflictBtn">载入：美以伊冲突</button>
+            <button class="secondary" id="presetStartupBtn">载入：AI 产品分歧</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="problem">问题描述</label>
+          <textarea id="problem" placeholder="例如：如果把美以伊冲突视为一个待分析议题，如何识别三方目标、底线、升级触发器与误判风险？"></textarea>
+        </div>
+
+        <div class="field">
+          <label for="goal">目标结果</label>
+          <input id="goal" placeholder="例如：输出利益相关方、升级路径与降级条件" />
+        </div>
+
+        <div class="field">
+          <label for="horizon">决策时间窗口</label>
+          <select id="horizon">
+            <option value="24 小时内">24 小时内</option>
+            <option value="1 周内" selected>1 周内</option>
+            <option value="1 个月内">1 个月内</option>
+            <option value="长期问题">长期问题</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>触发场景（可多选）</label>
+          <div id="sceneChips" class="chips"></div>
+        </div>
+
+        <div class="actions">
+          <button class="primary" id="analyzeBtn">生成会诊方案</button>
+          <button class="secondary" id="resetBtn">重置当前案例</button>
+          <button class="secondary" id="copyBtn">复制诊断结果</button>
+        </div>
+        <div class="footer-note">提示：若问题仍很模糊，优先让“维特根斯坦 + 弗洛伊德”先发言；若测试现实冲突议题，这个页面只提供分析框架，不替代事实核验。</div>
+      </aside>
+
+      <main class="board">
+        <section class="card panel">
+          <h2 class="section-title">简化视图</h2>
+          <div class="tree">Roland（CEO）
+├─ 执行将军 → 马斯克
+├─ 增长将军 → Jobs / 原研哉
+├─ 商业将军 → 德鲁克 / 芒格 / 巴菲特
+├─ 哲学将军 → 维特根斯坦 / 弗洛伊德
+├─ 教育将军 → Bowen
+└─ 投资将军 → 宏观 / 个股 / 价值 / 逆向 / 创新 / 成长</div>
+        </section>
+
+        <section class="card panel">
+          <h2 class="section-title">15 位顾问速查</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>编号</th>
+                <th>姓名</th>
+                <th>核心问题</th>
+                <th>触发场景</th>
+              </tr>
+            </thead>
+            <tbody id="advisorTable"></tbody>
+          </table>
+        </section>
+
+        <section class="card panel">
+          <h2 class="section-title">推荐顾问</h2>
+          <div id="advisorGrid" class="adviser-grid"></div>
+        </section>
+
+        <section class="card panel">
+          <h2 class="section-title">会诊发言顺序</h2>
+          <div id="orderList" class="order-list"></div>
+        </section>
+
+        <section class="card panel">
+          <h2 class="section-title">诊断输出</h2>
+          <div id="diagnosisOutput" class="diagnosis">点击“生成会诊方案”后，这里会输出结构化诊断。</div>
+        </section>
+      </main>
+    </section>
+  </div>
+
+  <script>
+    const scenes = [
+      { id: 'new-market', label: '新产品 / 市场', advisors: ['德鲁克'] },
+      { id: 'product-design', label: '产品设计', advisors: ['Jobs'] },
+      { id: 'system-cleanup', label: '系统整理', advisors: ['原研哉'] },
+      { id: 'big-decision', label: '重大决策', advisors: ['芒格'] },
+      { id: 'competition', label: '竞争 / 边界', advisors: ['巴菲特'] },
+      { id: 'execution', label: '拖延 / 执行', advisors: ['马斯克'] },
+      { id: 'concept', label: '概念不清', advisors: ['维特根斯坦'] },
+      { id: 'emotion', label: '情绪化决策', advisors: ['弗洛伊德'] },
+      { id: 'education', label: '教育 / 选校', advisors: ['Bowen'] },
+      { id: 'investment', label: '投资决策', advisors: ['投资六将军'] }
+    ];
+
+    const advisors = [
+      { no: '01', name: '德鲁克', role: '商业将军', question: '客户是谁？价值主张是什么？', scene: '新产品 / 市场', prompts: ['谁是真正的用户，而不是名义上的用户？', '用户愿意为哪个痛点付出成本？'] },
+      { no: '02', name: 'Jobs', role: '增长将军', question: '这是最好的体验吗？', scene: '产品设计', prompts: ['首屏/第一步体验是否足够顺滑？', '是否存在让用户惊艳的关键瞬间？'] },
+      { no: '03', name: '原研哉', role: '增长将军', question: '有必要存在吗？', scene: '系统整理', prompts: ['哪些环节可以删除而不损害价值？', '复杂度是必要的还是习惯堆出来的？'] },
+      { no: '04', name: '芒格', role: '商业将军', question: '3 个学科框架怎么看？', scene: '重大决策', prompts: ['如果从政治、军事、经济三套框架看，结论一致吗？', '有哪些偏误会让人只盯着单一冲突叙事？'] },
+      { no: '05', name: '巴菲特', role: '商业将军', question: '护城河是什么？边界在哪里？', scene: '竞争 / 边界', prompts: ['各方真正不能失去的战略资产是什么？', '边界在哪里，一旦越线就会导致必须回应？'] },
+      { no: '06', name: '马斯克', role: '执行将军', question: '为什么还没开始？', scene: '拖延 / 执行', prompts: ['最小可行动作是什么？', '当前阻塞来自资源、认知还是心理阻力？'] },
+      { no: '07', name: '维特根斯坦', role: '哲学将军', question: '问题被语言污染了吗？', scene: '概念不清', prompts: ['“升级”“威慑”“代理人”分别是什么意思？', '争论双方是不是在拿不同定义讨论同一个词？'] },
+      { no: '08', name: '弗洛伊德', role: '哲学将军', question: '真实动机是什么？', scene: '情绪化决策', prompts: ['公开表态背后在满足什么国内政治或安全焦虑？', '哪些动作是在传递姿态，哪些才是实质目标？'] },
+      { no: '09-14', name: '投资六将军', role: '投资将军', question: '宏观 / 个股 / 价值 / 逆向 / 创新 / 成长', scene: '投资决策', prompts: ['宏观环境是否顺风？', '标的基本面与估值是否匹配？', '共识之外的变量是什么？'] },
+      { no: '15', name: 'Bowen', role: '教育将军', question: '匹配度是多少？', scene: '教育 / 选校', prompts: ['个人能力结构是否适配环境？', '环境会放大还是压制长期成长？'] }
+    ];
+
+    const orderTemplate = [
+      { title: '问题本质', advisors: '维特根斯坦 + 弗洛伊德', desc: '先辨认语言污染、叙事误导与隐藏动机。' },
+      { title: '价值定义', advisors: '德鲁克 + Bowen（如相关）', desc: '定义关键参与方、价值目标与匹配关系。' },
+      { title: '体验系统', advisors: 'Jobs + 原研哉', desc: '检查叙事、方案与结构里哪些是必要的。' },
+      { title: '执行突破', advisors: '马斯克', desc: '逼出最小行动和最小观察清单。' },
+      { title: '风险决策', advisors: '芒格 + 巴菲特', desc: '用多学科框架和边界思维判断风险。' },
+      { title: '投资专业', advisors: '投资六将军（如相关）', desc: '仅在投资场景启用。' },
+      { title: '行动收敛', advisors: '马斯克', desc: '明确 owner、时间和停止条件。' }
+    ];
+
+    const presets = {
+      conflict: {
+        problem: '如果把“美以伊冲突”作为一个待分析议题，核心不是复述新闻，而是判断：美国、以色列、伊朗三方各自的目标、底线、误判风险与下一阶段升级/降级触发器分别是什么？',
+        goal: '输出一个用于讨论的分析框架：关键参与方、利益冲突、升级路径、降级条件与最小观察清单',
+        horizon: '1 周内',
+        scenes: ['big-decision', 'competition', 'concept', 'emotion']
+      },
+      startup: {
+        problem: '我们想做一个 AI 咨询产品，但团队在客户定位、功能范围和落地节奏上意见不一致。',
+        goal: '在 2 周内明确客户、价值主张和 MVP 范围',
+        horizon: '1 周内',
+        scenes: ['new-market', 'concept', 'execution']
+      }
+    };
+
+    const state = { selectedScenes: new Set(presets.conflict.scenes) };
+
+    const sceneChips = document.getElementById('sceneChips');
+    const advisorTable = document.getElementById('advisorTable');
+    const advisorGrid = document.getElementById('advisorGrid');
+    const orderList = document.getElementById('orderList');
+    const diagnosisOutput = document.getElementById('diagnosisOutput');
+    const problemEl = document.getElementById('problem');
+    const goalEl = document.getElementById('goal');
+    const horizonEl = document.getElementById('horizon');
+
+    function renderSceneChips() {
+      sceneChips.innerHTML = '';
+      scenes.forEach(scene => {
+        const btn = document.createElement('button');
+        btn.className = `chip ${state.selectedScenes.has(scene.id) ? 'active' : ''}`;
+        btn.textContent = scene.label;
+        btn.type = 'button';
+        btn.onclick = () => {
+          if (state.selectedScenes.has(scene.id)) state.selectedScenes.delete(scene.id);
+          else state.selectedScenes.add(scene.id);
+          renderAll();
+        };
+        sceneChips.appendChild(btn);
+      });
+    }
+
+    function getRecommendedAdvisorNames() {
+      const names = new Set(['维特根斯坦', '弗洛伊德']);
+      scenes.forEach(scene => {
+        if (state.selectedScenes.has(scene.id)) scene.advisors.forEach(name => names.add(name));
+      });
+      if (state.selectedScenes.has('new-market')) names.add('马斯克');
+      return Array.from(names);
+    }
+
+    function renderTable() {
+      const activeNames = new Set(getRecommendedAdvisorNames());
+      advisorTable.innerHTML = advisors.map(item => `
+        <tr class="${activeNames.has(item.name) ? 'highlight' : ''}">
+          <td>${item.no}</td>
+          <td>${item.name}</td>
+          <td>${item.question}</td>
+          <td>${item.scene}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderAdvisorGrid() {
+      const activeNames = new Set(getRecommendedAdvisorNames());
+      advisorGrid.innerHTML = advisors.filter(item => activeNames.has(item.name)).map(item => `
+        <article class="adviser-card active">
+          <h3>${item.name}</h3>
+          <small>${item.role} · 触发：${item.scene}</small>
+          <ul>${item.prompts.map(prompt => `<li>${prompt}</li>`).join('')}</ul>
+        </article>
+      `).join('');
+    }
+
+    function renderOrder() {
+      const investmentOn = state.selectedScenes.has('investment');
+      const educationOn = state.selectedScenes.has('education');
+      orderList.innerHTML = orderTemplate
+        .filter(step => investmentOn || step.title !== '投资专业')
+        .map((step, index) => {
+          let desc = step.desc;
+          if (step.title === '价值定义' && !educationOn) desc = '定义关键参与方、价值目标与成功标准。';
+          return `
+            <div class="order-step">
+              <div class="badge">${index + 1}</div>
+              <div>
+                <div style="font-weight:700; margin-bottom:4px;">${step.title} → ${step.advisors}</div>
+                <div style="color:#cfcfcf;">${desc}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+    }
+
+    function buildDiagnosis() {
+      const problem = problemEl.value.trim() || '尚未填写具体问题';
+      const goal = goalEl.value.trim() || '尚未填写目标结果';
+      const horizon = horizonEl.value;
+      const selected = scenes.filter(scene => state.selectedScenes.has(scene.id));
+      const selectedLabels = selected.map(s => s.label).join('、') || '未选择触发场景';
+      const recommendations = getRecommendedAdvisorNames();
+      const adviserDetails = advisors.filter(a => recommendations.includes(a.name));
+      const keyQuestions = adviserDetails.slice(0, 5).map((a, index) => `${index + 1}. ${a.name}：${a.prompts[0]}`).join('\n');
+      const isConflictCase = state.selectedScenes.has('competition') || state.selectedScenes.has('big-decision');
+      const baseDiagnosis = isConflictCase
+        ? `1. 先把议题从“站队判断”改写成“多方目标—底线—资源—触发器”的结构化问题。\n2. 优先区分公开表态、真实目标与国内政治/安全约束，避免把口号当作策略。\n3. 真正重要的不是谁说得更强硬，而是谁更有升级能力、谁更需要控制升级。\n4. 应持续跟踪误判风险、代理人行动、外部大国介入与市场/舆论反馈。\n5. 这类现实议题必须把分析框架和事实核验分开处理。`
+        : `1. 先确认这是不是一个“定义问题”的问题，而不是立即求解的问题。\n2. 如果语言模糊或动机混乱，优先处理概念澄清与真实诉求。\n3. 若涉及产品/战略，需要同时定义客户价值、体验质量与执行节奏。\n4. 若涉及重大决策，应在多学科框架和护城河逻辑下复核。`;
+      const actionLine = recommendations.includes('马斯克')
+        ? '最小行动：在 24 小时内安排一次 30 分钟会诊，把问题重写成“现状 → 目标 → 阻塞 → 时间窗”，并指定 owner。'
+        : '最小行动：先补齐关键事实，再决定是否需要更深会诊。';
+      diagnosisOutput.textContent = `【问题定义】\n当前问题：${problem}\n目标结果：${goal}\n决策时间窗口：${horizon}\n\n【会诊分流】\n触发场景：${selectedLabels}\n推荐顾问：${recommendations.join('、')}\n\n【关键追问】\n${keyQuestions}\n\n【初步诊断】\n${baseDiagnosis}\n\n【行动建议】\n${actionLine}`;
+    }
+
+    function renderAll() {
+      renderSceneChips();
+      renderTable();
+      renderAdvisorGrid();
+      renderOrder();
+      buildDiagnosis();
+    }
+
+    function applyPreset(preset) {
+      problemEl.value = preset.problem;
+      goalEl.value = preset.goal;
+      horizonEl.value = preset.horizon;
+      state.selectedScenes = new Set(preset.scenes);
+      renderAll();
+    }
+
+    document.getElementById('analyzeBtn').addEventListener('click', buildDiagnosis);
+    document.getElementById('presetConflictBtn').addEventListener('click', () => applyPreset(presets.conflict));
+    document.getElementById('presetStartupBtn').addEventListener('click', () => applyPreset(presets.startup));
+    document.getElementById('resetBtn').addEventListener('click', () => applyPreset(presets.conflict));
+    document.getElementById('copyBtn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(diagnosisOutput.textContent);
+        alert('诊断结果已复制。');
+      } catch (error) {
+        alert('复制失败，请手动复制。');
+      }
+    });
+
+    applyPreset(presets.conflict);
+  </script>
+</body>
+</html>

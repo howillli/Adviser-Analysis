@@ -1,0 +1,13 @@
+{
+  "name": "adviser-analysis",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preview": "node scripts/serve-static.mjs",
+    "screenshot": "node scripts/take-playground-screenshot.mjs",
+    "screenshot:asset": "PAGE=skills/problem-analysis/assets/problem-analysis-playground.html node scripts/take-playground-screenshot.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.53.0"
+  }
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "问题分析顾问团"
+  short_description: "用 15 位顾问框架拆解复杂问题、澄清本质、定义价值与行动方案。"
+  default_prompt: "请用问题分析顾问团 Skill 帮我拆解这个问题，并输出会诊顺序、关键提问和行动建议。"
